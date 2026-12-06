@@ -1,0 +1,23 @@
+<!--
+  Lab AD Purple Team — règles Wazuh personnalisées
+  À placer dans /var/ossec/etc/rules/local_rules.xml sur le manager,
+  puis : sudo /var/ossec/bin/wazuh-analysisd -t && sudo systemctl restart wazuh-manager
+-->
+
+<group name="windows,ad_attacks,">
+
+  <!-- T1558.004 — AS-REP Roasting
+       Event 4768 sans pré-authentification (preAuthType 0) et ticket en RC4 (0x17).
+       Accrochée à 60103 : le 4768 descend 60000 → 60001 → 60103, comme le 4769 (règle native 60106). -->
+  <rule id="100100" level="12">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^4768$</field>
+    <field name="win.eventdata.preAuthType">^0$</field>
+    <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
+    <description>AS-REP Roasting detecte : TGT RC4 sans pre-auth pour $(win.eventdata.targetUserName) [T1558.004]</description>
+    <mitre>
+      <id>T1558.004</id>
+    </mitre>
+  </rule>
+
+</group>

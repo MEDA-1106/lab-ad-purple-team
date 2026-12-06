@@ -6,6 +6,12 @@ Lab de cybersécurité **Active Directory orienté Purple Team**. Pour **chaque 
 
 La plupart des labs s'arrêtent à « j'attaque, je détecte ». Ici je vais jusqu'à **corriger** la faille et **prouver par le rejeu** que l'attaque ne fonctionne plus. C'est le raisonnement d'un ingénieur détection / purple teamer.
 
+**Où j'en suis :** AS-REP Roasting détecté par une règle Wazuh custom (Attaque ✅ · Détection ✅) · 7 techniques à suivre.
+
+[![AS-REP Roasting — attaque puis alerte Wazuh](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.gif)](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.mp4)
+
+*AS-REP Roasting lancé depuis Kali, puis alerte custom 100100 (niveau 12, MITRE T1558.004) dans Wazuh. Détail : [`techniques/T1558.004-asrep-roasting/`](techniques/T1558.004-asrep-roasting/).*
+
 ---
 
 ## 🎯 Objectif
@@ -54,7 +60,7 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 
 | # | Technique | Outil (Kali) | Détection (event) | Remédiation | MITRE | Statut |
 |---|---|---|---|---|---|---|
-| 1 | AS-REP Roasting | Impacket `GetNPUsers` | 4768 sans pré-auth (0x0) | activer la pré-auth Kerberos | T1558.004 | ⬜ |
+| 1 | [AS-REP Roasting](techniques/T1558.004-asrep-roasting/) | Impacket `GetNPUsers` | 4768 sans pré-auth (0) + RC4 (0x17) → règle 100100 | activer la pré-auth Kerberos | T1558.004 | 🔄 2/5 |
 | 2 | Kerberoasting | Impacket `GetUserSPNs` | 4769 chiffrement RC4 (0x17) | gMSA, AES-only | T1558.003 | ⬜ |
 | 3 | Énumération BloodHound | SharpHound / bloodhound-python | requêtes LDAP massives | réduire droits, tiering | T1087 / T1069 | ⬜ |
 | 4 | Password spraying | NetExec | pics d'échecs 4625 | politique MDP, lockout, MFA | T1110.003 | ⬜ |
@@ -74,14 +80,16 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 ├── README.md                     ← ce fichier
 ├── TEMPLATE.md                   ← squelette des 5 étapes (à copier par technique)
 ├── 00-infrastructure/            ← setup DC, Vulnerable-AD, détection
-│   ├── setup-dc.md
-│   ├── vulnerable-ad.md
-│   └── detection-setup.md        ← Sysmon + audit avancé + agent Wazuh
+│   ├── README.md                 ← les trois étapes du montage
+│   └── assets/                   ← captures de l'installation
 ├── techniques/                   ← un dossier par technique (suit TEMPLATE.md)
 │   ├── T1558.004-asrep-roasting/
+│   │   ├── README.md             ← les 5 étapes, la règle, les problèmes rencontrés
+│   │   └── assets/               ← captures, vidéo de démo et son aperçu GIF
 │   ├── T1558.003-kerberoasting/
 │   └── ...
-├── detections/                   ← règles Wazuh custom (local_rules.xml)
+├── detections/
+│   └── local_rules.xml           ← toutes les règles Wazuh custom
 ├── hunting/                      ← requêtes de chasse
 └── assets/                       ← captures, GIFs, matrice ATT&CK Navigator
 ```
@@ -90,7 +98,7 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 
 ## 🔧 Mise en vulnérabilité
 
-L'AD est rendu vulnérable via le script **[Vulnerable-AD](https://github.com/safebuffer/vulnerable-AD)** (safebuffer / WazeHell), qui injecte : comptes kerberoastables, AS-REP roastables, droits DCSync, ACL faibles, mots de passe par défaut/dans les descriptions, SMB signing désactivé. Détails dans `00-infrastructure/vulnerable-ad.md`.
+L'AD est rendu vulnérable via le script **[Vulnerable-AD](https://github.com/safebuffer/vulnerable-AD)** (safebuffer / WazeHell), qui injecte : comptes kerberoastables, AS-REP roastables, droits DCSync, ACL faibles, mots de passe par défaut/dans les descriptions, SMB signing désactivé. Détails dans [`00-infrastructure/`](00-infrastructure/README.md).
 
 ---
 
