@@ -1,5 +1,16 @@
 # Lab AD Purple Team — Attaque → Détection → Chasse → Remédiation → Rejeu
 
+![Wazuh](https://img.shields.io/badge/Wazuh-4.9.2-blue)
+![Windows Server](https://img.shields.io/badge/Windows_Server-2022-0078D6)
+![Active Directory](https://img.shields.io/badge/Active_Directory-lab.local-0078D6)
+![Sysmon](https://img.shields.io/badge/Sysmon-SwiftOnSecurity-5C2D91)
+![Kali Linux](https://img.shields.io/badge/Kali_Linux-attaquant-557C94)
+![Impacket](https://img.shields.io/badge/Impacket-0.14.0-orange)
+![MITRE ATT&CK](https://img.shields.io/badge/MITRE_ATT%26CK-mapp%C3%A9-red)
+![VirtualBox](https://img.shields.io/badge/VirtualBox-host--only-183A61)
+
+> Projet portfolio — BUT Réseaux & Télécommunications, parcours Cybersécurité, IUT d'Auxerre
+
 Lab de cybersécurité **Active Directory orienté Purple Team**. Pour **chaque technique d'attaque**, je déroule la boucle complète en **5 étapes** :
 
 > **Attaque → Détection → Chasse → Remédiation → Rejeu**
@@ -7,10 +18,6 @@ Lab de cybersécurité **Active Directory orienté Purple Team**. Pour **chaque 
 La plupart des labs s'arrêtent à « j'attaque, je détecte ». Ici je vais jusqu'à **corriger** la faille et **prouver par le rejeu** que l'attaque ne fonctionne plus. C'est le raisonnement d'un ingénieur détection / purple teamer.
 
 **Où j'en suis :** AS-REP Roasting détecté par une règle Wazuh custom (Attaque ✅ · Détection ✅) · 7 techniques à suivre.
-
-[![AS-REP Roasting — attaque puis alerte Wazuh](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.gif)](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.mp4)
-
-*AS-REP Roasting lancé depuis Kali, puis alerte custom 100100 (niveau 12, MITRE T1558.004) dans Wazuh. Détail : [`techniques/T1558.004-asrep-roasting/`](techniques/T1558.004-asrep-roasting/).*
 
 ---
 
@@ -24,23 +31,55 @@ La plupart des labs s'arrêtent à « j'attaque, je détecte ». Ici je vais jus
 
 ## 🧱 Architecture
 
-```
-[Kali attaquant] --attaque--> [DC01 Windows Server 2022]   (AD « lab.local » rendu vulnérable)
-   192.168.56.x                      192.168.56.110
-                                        |
-                                     logs (Sysmon + Security eventchannel)
-                                        v
-                          [wazuh-lab : Wazuh manager + indexer + dashboard]
-                                     192.168.56.11
+```mermaid
+flowchart LR
+    subgraph HOST["Hôte — VirtualBox · host-only vboxnet0 · 192.168.56.0/24"]
+        direction LR
+
+        subgraph ATK["Zone attaquant"]
+            KALI["Kali Linux<br/>192.168.56.109<br/>Impacket · hashcat"]
+        end
+
+        subgraph CIBLE["Zone cible"]
+            DC01["DC01 — Windows Server 2022<br/>AD lab.local · 192.168.56.110<br/>rendu vulnérable (Vulnerable-AD)<br/>Sysmon · audit avancé<br/>agent Wazuh 001"]
+        end
+
+        subgraph SOC["Zone SOC"]
+            WAZUH["wazuh-lab — Wazuh 4.9.2<br/>manager · indexer · dashboard<br/>192.168.56.11<br/>règles custom 1001xx"]
+        end
+    end
+
+    KALI -. "attaques AD<br/>Kerberos 88 · LDAP 389 · SMB 445" .-> DC01
+    DC01 -- "1514/tcp<br/>Security + Sysmon" --> WAZUH
+
+    classDef atk fill:#fde8e8,stroke:#c0392b,color:#000
+    classDef cible fill:#fff4e0,stroke:#d68910,color:#000
+    classDef soc fill:#e8f1fd,stroke:#2e64b0,color:#000
+    class KALI atk
+    class DC01 cible
+    class WAZUH soc
 ```
 
 | VM | Rôle | OS | IP |
 |---|---|---|---|
 | `DC01` | Contrôleur de domaine `lab.local`, cible | Windows Server 2022 | 192.168.56.110 |
 | `wazuh-lab` | SIEM dédié (Wazuh all-in-one 4.9) | Ubuntu Server 22.04 | 192.168.56.11 |
-| `kali` | Machine attaquante | Kali Linux | 192.168.56.x |
+| `kali` | Machine attaquante | Kali Linux | 192.168.56.109 |
 
 Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
+
+### Stack
+
+| Composant | Rôle | Version |
+|-----------|------|---------|
+| Wazuh manager · indexer · dashboard | SIEM : collecte, règles custom, alertes, Threat Hunting | 4.9.2 |
+| Agent Wazuh (DC01) | Envoi des journaux Security et Sysmon au manager | 4.9.2 |
+| Sysmon (config SwiftOnSecurity) | Télémétrie Windows détaillée | Sysinternals |
+| Audit avancé Windows (`auditpol`) | Événements Kerberos, comptes, réplication (4768, 4769, 4662…) | Windows Server 2022 |
+| Vulnerable-AD | Injection des failles AD (AS-REP, Kerberoast, DCSync, ACL…) | safebuffer |
+| Impacket | Attaques Kerberos depuis Kali (`GetNPUsers`, `GetUserSPNs`, `secretsdump`) | 0.14.0 |
+| hashcat | Cassage hors ligne des hashs récupérés | Kali |
+| VirtualBox | Hyperviseur, réseau host-only du lab | — |
 
 ---
 
@@ -70,6 +109,17 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 | 8 | LLMNR poisoning | Responder | requêtes LLMNR / NTLM anormal | désactiver LLMNR/NBT-NS (GPO) | T1557.001 | ⬜ |
 
 *(Statut : ⬜ à faire · 🔄 en cours · ✅ bouclé — mis à jour au fil du projet.)*
+
+---
+
+## 🎬 Démos vidéo
+
+Chaque aperçu est cliquable et ouvre la vidéo complète.
+
+#### 1 · AS-REP Roasting — `GetNPUsers` → alerte Wazuh
+Demande de TGT sans pré-authentification depuis Kali : le hash RC4 est récupéré, puis la règle custom 100100 lève une alerte niveau 12 (MITRE T1558.004).
+
+[![AS-REP Roasting — attaque puis alerte Wazuh](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.gif)](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.mp4)
 
 ---
 

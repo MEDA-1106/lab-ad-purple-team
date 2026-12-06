@@ -11,10 +11,6 @@ Kali : impacket-GetNPUsers lab.local/ -usersfile users.txt -no-pass
    → agent Wazuh (eventchannel Security) → manager (60000 → 60001 → 60103 → règle 100100) → dashboard
 ```
 
-[![AS-REP Roasting — attaque puis alerte Wazuh](assets/demo-asrep-roasting-detection.gif)](assets/demo-asrep-roasting-detection.mp4)
-
-*Attaque lancée depuis Kali, puis alerte niveau 12 dans Wazuh Threat Hunting. Cliquer sur l'aperçu pour ouvrir la vidéo.*
-
 ## Environnement
 
 | Élément | Valeur |
@@ -142,6 +138,12 @@ sudo grep '"id":"100100"' /var/ossec/logs/alerts/alerts.json | tail -3
 Dashboard **Threat Hunting**, filtre `rule.id:100100` : alertes **niveau 12** et technique **AS-REP Roasting** dans la vue MITRE.
 
 ![Alerte 100100 dans Wazuh](assets/02-alerte-wazuh-rule100100.png)
+
+### 2.6 Démo
+
+De l'attaque à l'alerte, en une prise. Cliquer sur l'aperçu pour ouvrir la vidéo.
+
+[![AS-REP Roasting — attaque puis alerte Wazuh](assets/demo-asrep-roasting-detection.gif)](assets/demo-asrep-roasting-detection.mp4)
 
 ---
 
