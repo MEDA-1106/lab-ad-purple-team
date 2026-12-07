@@ -21,7 +21,7 @@ La plupart des labs s'arrêtent à « j'attaque, je détecte ». Ici je vais jus
 
 ---
 
-## 🎯 Objectif
+## Objectif
 
 - Construire **mon propre contrôleur de domaine Windows**, le rendre **volontairement vulnérable**, puis traiter **6 à 8 techniques AD à fond** (profondeur > largeur).
 - Démontrer une chaîne complète : offensive (Kali) → détection (Sysmon + Wazuh) → chasse proactive → durcissement → preuve d'efficacité.
@@ -29,7 +29,7 @@ La plupart des labs s'arrêtent à « j'attaque, je détecte ». Ici je vais jus
 
 ---
 
-## 🧱 Architecture
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -83,7 +83,7 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 
 ---
 
-## 🔁 Méthodologie — les 5 étapes, pour CHAQUE technique
+##  Méthodologie — les 5 étapes, pour CHAQUE technique
 
 | Étape | Livrable | Ce que ça prouve |
 |---|---|---|
@@ -95,7 +95,7 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 
 ---
 
-## 🧩 Techniques traitées
+##  Techniques traitées
 
 | # | Technique | Outil (Kali) | Détection (event) | Remédiation | MITRE | Statut |
 |---|---|---|---|---|---|---|
@@ -112,7 +112,7 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 
 ---
 
-## 🎬 Démos vidéo
+##  Démos vidéo
 
 Chaque aperçu est cliquable et ouvre la vidéo complète.
 
@@ -123,7 +123,7 @@ Demande de TGT sans pré-authentification depuis Kali : le hash RC4 est récupé
 
 ---
 
-## 🗂️ Structure du repo
+##  Structure du repo
 
 ```
 .
@@ -146,12 +146,12 @@ Demande de TGT sans pré-authentification depuis Kali : le hash RC4 est récupé
 
 ---
 
-## 🔧 Mise en vulnérabilité
+##  Mise en vulnérabilité
 
 L'AD est rendu vulnérable via le script **[Vulnerable-AD](https://github.com/safebuffer/vulnerable-AD)** (safebuffer / WazeHell), qui injecte : comptes kerberoastables, AS-REP roastables, droits DCSync, ACL faibles, mots de passe par défaut/dans les descriptions, SMB signing désactivé. Détails dans [`00-infrastructure/`](00-infrastructure/README.md).
 
 ---
 
-## 👤 Auteur
+##  Auteur
 
 Projet portfolio — **Adem Romdhane**, BUT3 Réseaux & Télécoms, parcours Cybersécurité (IUT Auxerre).
