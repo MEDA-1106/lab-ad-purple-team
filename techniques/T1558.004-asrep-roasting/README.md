@@ -1,6 +1,6 @@
 # AS-REP Roasting — T1558.004
 
-**Statut :** 🔄 en cours — Attaque ✅ · Détection ✅ · Chasse ⬜ · Remédiation ⬜ · Rejeu ⬜ (détection validée le 06/12/2026)
+**Statut :** ✅ bouclé — Attaque ✅ · Détection ✅ · Chasse ✅ · Remédiation ✅ · Rejeu ✅ (détection validée le 06/12/2026, boucle fermée le 13/12/2026)
 
 Demande d'un TGT Kerberos pour un compte **qui n'exige pas la pré-authentification**, depuis Kali, sans aucun mot de passe. Le contrôleur de domaine répond avec un morceau chiffré par la clé du compte : l'attaquant le casse ensuite hors ligne. Point clé défensif : l'attaque laisse une signature très nette dans l'**Event 4768**, mais **aucune règle Wazuh native ne la remonte**. Il faut une règle custom, et l'accrocher au bon endroit de l'arborescence Wazuh.
 
@@ -149,19 +149,83 @@ De l'attaque à l'alerte, en une prise. Cliquer sur l'aperçu pour ouvrir la vid
 
 ## 3. Chasse
 
-*À venir.*
+L'objectif est de trouver la faille et ses traces **sans dépendre de l'alerte**. Deux angles complémentaires, sur DC01.
+
+### 3.1 Quels comptes sont exposés ?
+
+La faille est une option du compte (`DONT_REQ_PREAUTH`). On la cherche directement dans l'annuaire :
+
+```powershell
+Get-ADUser -Filter 'DoesNotRequirePreAuth -eq $true' -Properties DoesNotRequirePreAuth |
+  Select-Object SamAccountName, Enabled
+```
+
+![Comptes sans pré-authentification](assets/06-chasse-comptes-sans-preauth.png)
+
+Un seul compte exposé : `kathie.gisele`, actif. C'est la liste exacte de ce qu'il faut corriger.
+
+### 3.2 La faille a-t-elle déjà été exploitée ?
+
+On reprend l'historique des 4768 sans pré-authentification, regroupés par compte, IP source et chiffrement :
+
+```powershell
+Get-WinEvent -FilterHashtable @{LogName='Security';Id=4768} |
+  ?{$_.Properties[8].Value -eq '0'} |
+  select @{n='Compte';e={$_.Properties[0].Value}},
+         @{n='IP';e={$_.Properties[9].Value}},
+         @{n='Chiffrement';e={$_.Properties[7].Value}} |
+  group Compte,IP,Chiffrement | select Count,Name
+```
+
+![Historique des 4768 sans pré-authentification](assets/07-chasse-historique-4768.png)
+
+Lecture : **14 demandes** de TGT pour `kathie.gisele`, toutes depuis `192.168.56.109` (Kali), en chiffrement `23`, soit `0x17` (RC4) affiché en décimal. Une machine du réseau qui demande des TGT RC4 sans pré-authentification pour un même compte, de façon répétée, c'est la signature de l'attaque. Le compte est à considérer comme compromis.
 
 ---
 
 ## 4. Remédiation
 
-*À venir.* Mesure prévue : décocher « Ne pas demander la préauthentification Kerberos » sur les comptes concernés.
+Réactivation de la pré-authentification Kerberos sur le compte trouvé à la chasse (équivalent de décocher « Ne pas demander la préauthentification Kerberos » dans ses propriétés) :
+
+```powershell
+Set-ADAccountControl -Identity kathie.gisele -DoesNotRequirePreAuth $false
+```
+
+La même requête de chasse ne renvoie plus aucun compte :
+
+![Remédiation appliquée et vérifiée](assets/08-remediation-preauth.png)
+
+| | Avant | Après |
+|---|---|---|
+| Option `DONT_REQ_PREAUTH` | cochée sur `kathie.gisele` | décochée, aucun compte concerné |
+| Demande de TGT sans mot de passe | acceptée, AS-REP chiffré renvoyé | refusée par le DC |
+| Risque | hash cassable hors ligne | plus rien à récupérer |
+
+**Pourquoi ça corrige :** avec la pré-authentification, le client doit d'abord prouver qu'il connaît le mot de passe en chiffrant un horodatage avec sa clé. Sans cette preuve, le DC ne renvoie aucune donnée chiffrée par la clé du compte : l'attaquant n'a plus rien à casser.
+
+**En production, on ajouterait :**
+- un **changement du mot de passe** de `kathie.gisele` : 14 hashs ont été récupérés, ils peuvent être cassés à tout moment ;
+- un **contrôle régulier** de la requête 3.1, pour qu'aucun compte ne retrouve cette option.
 
 ---
 
 ## 5. Rejeu
 
-*À venir.* Objectif : rejouer exactement la même commande et constater qu'aucun hash n'est renvoyé.
+Exactement la même commande qu'à l'étape 1, depuis Kali :
+
+```bash
+impacket-GetNPUsers lab.local/ -usersfile users.txt -no-pass -dc-ip 192.168.56.110 -format hashcat
+```
+
+![Rejeu : plus de hash](assets/09-rejeu-echec.png)
+
+Plus de hash : Impacket indique lui-même `User kathie.gisele doesn't have UF_DONT_REQUIRE_PREAUTH set`.
+
+Côté SIEM, `rule.id:100100` sur la fenêtre du rejeu ne renvoie aucune alerte :
+
+![Rejeu : aucune alerte 100100](assets/10-rejeu-aucune-alerte.png)
+
+✅ **Preuve d'efficacité** : la même attaque, rejouée après remédiation, ne récupère plus rien.
 
 ---
 
@@ -179,6 +243,6 @@ De l'attaque à l'alerte, en une prise. Cliquer sur l'aperçu pour ouvrir la vid
 
 ## Limites et suite
 
-- **Persistance de l'audit** : le réglage `auditpol` local n'a pas tenu dans le temps. Sur un DC, la stratégie d'audit doit être posée par **GPO** (*Configuration avancée de la stratégie d'audit*) pour ne pas être écrasée.
+- **Persistance de l'audit** : le réglage `auditpol` local s'est retrouvé désactivé une fois entre l'installation et le premier test. Sur un DC, la stratégie d'audit doit être posée par **GPO** (*Configuration avancée de la stratégie d'audit*) pour ne pas être écrasée.
 - **Variante AES** : un attaquant peut demander un AS-REP en AES (`0x12`). La règle actuelle exige RC4 ; une seconde règle de niveau inférieur sur `preAuthType 0` seul couvrirait ce cas.
-- **Chasse proactive** : lister tous les comptes avec `DONT_REQ_PREAUTH`, sans attendre une attaque (étape 3).
+- **Chasse continue** : la requête 3.1 pourrait tourner à intervalle régulier (tâche planifiée ou commande Wazuh) pour alerter dès qu'un compte retrouve l'option `DONT_REQ_PREAUTH`.

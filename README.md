@@ -17,7 +17,7 @@ Lab de cybersécurité **Active Directory orienté Purple Team**. Pour **chaque 
 
 La plupart des labs s'arrêtent à « j'attaque, je détecte ». Ici je vais jusqu'à **corriger** la faille et **prouver par le rejeu** que l'attaque ne fonctionne plus. C'est le raisonnement d'un ingénieur détection / purple teamer.
 
-**Où j'en suis :** AS-REP Roasting détecté par une règle Wazuh custom (Attaque ✅ · Détection ✅) · 7 techniques à suivre.
+**Où j'en suis :** AS-REP Roasting bouclé de bout en bout (5/5) · 7 techniques à suivre.
 
 ---
 
@@ -99,7 +99,7 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 
 | # | Technique | Outil (Kali) | Détection (event) | Remédiation | MITRE | Statut |
 |---|---|---|---|---|---|---|
-| 1 | [AS-REP Roasting](techniques/T1558.004-asrep-roasting/) | Impacket `GetNPUsers` | 4768 sans pré-auth (0) + RC4 (0x17) → règle 100100 | activer la pré-auth Kerberos | T1558.004 | 🔄 2/5 |
+| 1 | [AS-REP Roasting](techniques/T1558.004-asrep-roasting/) | Impacket `GetNPUsers` | 4768 sans pré-auth (0) + RC4 (0x17) → règle 100100 | activer la pré-auth Kerberos | T1558.004 | ✅ 5/5 |
 | 2 | Kerberoasting | Impacket `GetUserSPNs` | 4769 chiffrement RC4 (0x17) | gMSA, AES-only | T1558.003 | ⬜ |
 | 3 | Énumération BloodHound | SharpHound / bloodhound-python | requêtes LDAP massives | réduire droits, tiering | T1087 / T1069 | ⬜ |
 | 4 | Password spraying | NetExec | pics d'échecs 4625 | politique MDP, lockout, MFA | T1110.003 | ⬜ |
