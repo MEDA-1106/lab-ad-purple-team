@@ -17,7 +17,7 @@ Lab de cybersécurité **Active Directory orienté Purple Team**. Pour **chaque 
 
 La plupart des labs s'arrêtent à « j'attaque, je détecte ». Ici je vais jusqu'à **corriger** la faille et **prouver par le rejeu** que l'attaque ne fonctionne plus. C'est le raisonnement d'un ingénieur détection / purple teamer.
 
-**Où j'en suis :** AS-REP Roasting bouclé de bout en bout (5/5) · 7 techniques à suivre.
+**Où j'en suis :** AS-REP Roasting et Kerberoasting bouclés de bout en bout (5/5) · 6 techniques à suivre.
 
 ---
 
@@ -83,7 +83,7 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 
 ---
 
-##  Méthodologie — les 5 étapes, pour CHAQUE technique
+## Méthodologie — les 5 étapes, pour CHAQUE technique
 
 | Étape | Livrable | Ce que ça prouve |
 |---|---|---|
@@ -95,12 +95,12 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 
 ---
 
-##  Techniques traitées
+## Techniques traitées
 
 | # | Technique | Outil (Kali) | Détection (event) | Remédiation | MITRE | Statut |
 |---|---|---|---|---|---|---|
 | 1 | [AS-REP Roasting](techniques/T1558.004-asrep-roasting/) | Impacket `GetNPUsers` | 4768 sans pré-auth (0) + RC4 (0x17) → règle 100100 | activer la pré-auth Kerberos | T1558.004 | ✅ 5/5 |
-| 2 | Kerberoasting | Impacket `GetUserSPNs` | 4769 chiffrement RC4 (0x17) | gMSA, AES-only | T1558.003 | ⬜ |
+| 2 | [Kerberoasting](techniques/T1558.003-kerberoasting/) | Impacket `GetUserSPNs` | 4769 RC4 (0x17) vers un compte utilisateur → règle 100101 | mot de passe aléatoire long, AES uniquement (gMSA en production) | T1558.003 | ✅ 5/5 |
 | 3 | Énumération BloodHound | SharpHound / bloodhound-python | requêtes LDAP massives | réduire droits, tiering | T1087 / T1069 | ⬜ |
 | 4 | Password spraying | NetExec | pics d'échecs 4625 | politique MDP, lockout, MFA | T1110.003 | ⬜ |
 | 5 | Pass-the-Hash | NetExec | logon type 9 / NTLM anormal | LAPS, désactiver NTLM, tiering | T1550.002 | ⬜ |
@@ -112,7 +112,7 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 
 ---
 
-##  Démos vidéo
+## Démos vidéo
 
 Chaque aperçu est cliquable et ouvre la vidéo complète.
 
@@ -121,9 +121,14 @@ Demande de TGT sans pré-authentification depuis Kali : le hash RC4 est récupé
 
 [![AS-REP Roasting — attaque puis alerte Wazuh](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.gif)](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.mp4)
 
+#### 2 · Kerberoasting — `GetUserSPNs` → alerte Wazuh
+Avec le compte d'un utilisateur standard, demande d'un ticket de service pour `svc_mssql` : le ticket RC4 est récupéré, puis la règle custom 100101 lève une alerte niveau 12 (MITRE T1558.003).
+
+[![Kerberoasting — attaque puis alerte Wazuh](techniques/T1558.003-kerberoasting/assets/demo-kerberoasting-detection.gif)](techniques/T1558.003-kerberoasting/assets/demo-kerberoasting-detection.mp4)
+
 ---
 
-##  Structure du repo
+## Structure du repo
 
 ```
 .
@@ -146,12 +151,12 @@ Demande de TGT sans pré-authentification depuis Kali : le hash RC4 est récupé
 
 ---
 
-##  Mise en vulnérabilité
+## Mise en vulnérabilité
 
 L'AD est rendu vulnérable via le script **[Vulnerable-AD](https://github.com/safebuffer/vulnerable-AD)** (safebuffer / WazeHell), qui injecte : comptes kerberoastables, AS-REP roastables, droits DCSync, ACL faibles, mots de passe par défaut/dans les descriptions, SMB signing désactivé. Détails dans [`00-infrastructure/`](00-infrastructure/README.md).
 
 ---
 
-##  Auteur
+## Auteur
 
 Projet portfolio — **Adem Romdhane**, BUT3 Réseaux & Télécoms, parcours Cybersécurité (IUT Auxerre).

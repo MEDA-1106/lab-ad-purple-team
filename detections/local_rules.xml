@@ -20,4 +20,19 @@
     </mitre>
   </rule>
 
+  <!-- T1558.003 — Kerberoasting
+       Event 4769 : ticket de service en RC4 (0x17) pour un compte utilisateur (ni machine $, ni krbtgt).
+       Deux parents : 60106 (traitement natif du 4769) et 92651, enfant niveau 0 de 60106
+       qui capte les events venant d'une IPv4 distante (le cas d'une attaque depuis Kali). -->
+  <rule id="100101" level="12">
+    <if_sid>60106, 92651</if_sid>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.ticketEncryptionType">^0x17$</field>
+    <field name="win.eventdata.serviceName" type="pcre2" negate="yes">\$$|^krbtgt$</field>
+    <description>Kerberoasting detecte : ticket RC4 demande pour $(win.eventdata.serviceName) par $(win.eventdata.targetUserName) [T1558.003]</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+
 </group>
