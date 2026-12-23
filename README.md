@@ -17,7 +17,7 @@ Lab de cybersécurité **Active Directory orienté Purple Team**. Pour **chaque 
 
 La plupart des labs s'arrêtent à « j'attaque, je détecte ». Ici je vais jusqu'à **corriger** la faille et **prouver par le rejeu** que l'attaque ne fonctionne plus. C'est le raisonnement d'un ingénieur détection / purple teamer.
 
-**Où j'en suis :** AS-REP Roasting et Kerberoasting bouclés de bout en bout (5/5) · 6 techniques à suivre.
+**Où j'en suis :** AS-REP Roasting, Kerberoasting, DCSync, Password spraying et BloodHound bouclés de bout en bout (5/5) · 3 techniques à suivre.
 
 ---
 
@@ -101,11 +101,11 @@ Réseau host-only `192.168.56.0/24`, hôte 16 Go de RAM (travail par phases).
 |---|---|---|---|---|---|---|
 | 1 | [AS-REP Roasting](techniques/T1558.004-asrep-roasting/) | Impacket `GetNPUsers` | 4768 sans pré-auth (0) + RC4 (0x17) → règle 100100 | activer la pré-auth Kerberos | T1558.004 | ✅ 5/5 |
 | 2 | [Kerberoasting](techniques/T1558.003-kerberoasting/) | Impacket `GetUserSPNs` | 4769 RC4 (0x17) vers un compte utilisateur → règle 100101 | mot de passe aléatoire long, AES uniquement (gMSA en production) | T1558.003 | ✅ 5/5 |
-| 3 | Énumération BloodHound | SharpHound / bloodhound-python | requêtes LDAP massives | réduire droits, tiering | T1087 / T1069 | ⬜ |
-| 4 | Password spraying | NetExec | pics d'échecs 4625 | politique MDP, lockout, MFA | T1110.003 | ⬜ |
+| 3 | [Énumération BloodHound](techniques/T1087-bloodhound/) | bloodhound-python | 1644 : rafale de requêtes LDAP réseau par un compte utilisateur → règle 100105 | désactiver le compte compromis, tiering | T1087.002 / T1069.002 | ✅ 5/5 |
+| 4 | [Password spraying](techniques/T1110.003-password-spraying/) | NetExec | 4625 sur 10 comptes différents depuis une même IP → règle 100103 | verrouillage, 12 caractères minimum, MFA en production | T1110.003 | ✅ 5/5 |
 | 5 | Pass-the-Hash | NetExec | logon type 9 / NTLM anormal | LAPS, désactiver NTLM, tiering | T1550.002 | ⬜ |
 | 6 | Abus d'ACL | bloodyAD / PowerView | 5136 modification d'ACL | nettoyer les ACL dangereuses | T1484 | ⬜ |
-| 7 | DCSync | Impacket `secretsdump` / mimikatz | 4662 réplication hors DC | retirer droits DS-Replication | T1003.006 | ⬜ |
+| 7 | [DCSync](techniques/T1003.006-dcsync/) | Impacket `secretsdump` | 4662 droits de réplication par un compte non-DC → règle 100102 | retirer les droits de réplication, double reset `krbtgt` | T1003.006 | ✅ 5/5 |
 | 8 | LLMNR poisoning | Responder | requêtes LLMNR / NTLM anormal | désactiver LLMNR/NBT-NS (GPO) | T1557.001 | ⬜ |
 
 *(Statut : ⬜ à faire · 🔄 en cours · ✅ bouclé — mis à jour au fil du projet.)*
@@ -125,6 +125,21 @@ Demande de TGT sans pré-authentification depuis Kali : le hash RC4 est récupé
 Avec le compte d'un utilisateur standard, demande d'un ticket de service pour `svc_mssql` : le ticket RC4 est récupéré, puis la règle custom 100101 lève une alerte niveau 12 (MITRE T1558.003).
 
 [![Kerberoasting — attaque puis alerte Wazuh](techniques/T1558.003-kerberoasting/assets/demo-kerberoasting-detection.gif)](techniques/T1558.003-kerberoasting/assets/demo-kerberoasting-detection.mp4)
+
+#### 3 · DCSync — `secretsdump` → alerte Wazuh
+Un compte de service à qui l'on a laissé les droits de réplication se fait passer pour un contrôleur de domaine et récupère le hash de `krbtgt` ; la règle custom 100102 lève une alerte niveau 14 (MITRE T1003.006).
+
+[![DCSync — attaque puis alerte Wazuh](techniques/T1003.006-dcsync/assets/demo-dcsync-detection.gif)](techniques/T1003.006-dcsync/assets/demo-dcsync-detection.mp4)
+
+#### 4 · Password spraying — NetExec → alerte Wazuh
+Un seul mot de passe de saison testé sur les 104 comptes du domaine : deux comptes tombent, puis la règle custom 100103 lève une alerte niveau 12 (MITRE T1110.003).
+
+[![Password spraying — attaque puis alerte Wazuh](techniques/T1110.003-password-spraying/assets/demo-password-spraying-detection.gif)](techniques/T1110.003-password-spraying/assets/demo-password-spraying-detection.mp4)
+
+#### 5 · Énumération BloodHound — `bloodhound-python` → alerte Wazuh
+Avec le compte d'un utilisateur standard, collecte de tout l'annuaire (utilisateurs, groupes, GPO, ACL) : la rafale de requêtes LDAP, journalisée par le DC (Event 1644), déclenche la règle custom 100105 de niveau 10 (MITRE T1087.002 / T1069.002).
+
+[![BloodHound — collecte puis alerte Wazuh](techniques/T1087-bloodhound/assets/demo-bloodhound-detection.gif)](techniques/T1087-bloodhound/assets/demo-bloodhound-detection.mp4)
 
 ---
 

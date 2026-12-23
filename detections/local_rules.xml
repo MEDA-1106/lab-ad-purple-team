@@ -35,4 +35,56 @@
     </mitre>
   </rule>
 
+  <!-- T1003.006 — DCSync
+       Event 4662 (Accès au service d'annuaire) contenant un des GUID des droits de réplication
+       (Replicating Directory Changes / All / In Filtered Set), demandé par un compte qui n'est pas
+       un compte machine (nom finissant par $) : les vrais DC répliquent avec leur compte machine.
+       Aucune règle native ne traite le 4662 : il reste en 60103 (niveau 0). -->
+  <rule id="100102" level="14">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^4662$</field>
+    <field name="win.eventdata.properties" type="pcre2">(?i)1131f6aa-9c07-11d1-f79f-00c04fc2dcd2|1131f6ad-9c07-11d1-f79f-00c04fc2dcd2|89e95b76-444d-4c62-991a-0facbeda640c</field>
+    <field name="win.eventdata.subjectUserName" type="pcre2" negate="yes">\$$</field>
+    <description>DCSync detecte : $(win.eventdata.subjectUserName) demande la replication des secrets du domaine [T1003.006]</description>
+    <mitre>
+      <id>T1003.006</id>
+    </mitre>
+  </rule>
+
+  <!-- T1110.003 — Password spraying
+       Règle de fréquence sur les échecs 4625 (règle native 60122) : au moins 10 échecs en 2 minutes,
+       depuis la même IP, sur des comptes différents. ignore=60 : une alerte par minute au plus. -->
+  <rule id="100103" level="12" frequency="10" timeframe="120" ignore="60">
+    <if_matched_sid>60122</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <different_field>win.eventdata.targetUserName</different_field>
+    <description>Password spraying detecte : echecs sur 10 comptes differents depuis $(win.eventdata.ipAddress) [T1110.003]</description>
+    <mitre>
+      <id>T1110.003</id>
+    </mitre>
+  </rule>
+
+  <!-- T1087.002 / T1069.002 — Énumération BloodHound
+       Event 1644 (journal Directory Service, requête LDAP) : à activer sur le DC (clé NTDS\Diagnostics
+       "15 Field Engineering" = 5 et seuils NTDS\Parameters) et à faire lire par l'agent (localfile eventchannel).
+       Aucune règle native pour ce journal : l'event descend dans 60009 (« Windows informational event », niveau 0).
+       Les champs du 1644 ne sont pas décodés : la règle lit le message complet.
+       100104 : requête d'un client IPv4 du réseau par un compte qui ne finit pas par $ (écarte SAM, [::1], DC01$).
+       100105 : au moins 20 requêtes de ce type en 1 minute. -->
+  <rule id="100104" level="3">
+    <if_sid>60009</if_sid>
+    <field name="win.system.eventID">^1644$</field>
+    <field name="win.system.message" type="pcre2">(?s)Client:\s+\d{1,3}(?:\.\d{1,3}){3}:\d+.*User:\s+\S*[^\s$"]\s*"?$</field>
+    <description>Requete LDAP depuis le reseau par un compte utilisateur (1644)</description>
+  </rule>
+
+  <rule id="100105" level="10" frequency="20" timeframe="60" ignore="120">
+    <if_matched_sid>100104</if_matched_sid>
+    <description>Enumeration AD massive (type BloodHound) : rafale de requetes LDAP depuis le reseau [T1087.002]</description>
+    <mitre>
+      <id>T1087.002</id>
+      <id>T1069.002</id>
+    </mitre>
+  </rule>
+
 </group>
