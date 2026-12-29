@@ -1,6 +1,6 @@
 <div align="center">
 
-# Lab AD Purple Team
+#Lab AD Purple Team
 
 **Émulation d'attaques Active Directory et ingénierie de détection, de l'exploitation jusqu'à la preuve de remédiation.**
 
