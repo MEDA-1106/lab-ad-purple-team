@@ -9,6 +9,7 @@
 ![Impacket](https://img.shields.io/badge/Impacket-0.14.0-8E2C48?style=flat-square)
 ![Kali Linux](https://img.shields.io/badge/Kali_Linux-offensif-8E2C48?style=flat-square&logo=kalilinux&logoColor=white)
 ![MITRE ATT&CK](https://img.shields.io/badge/MITRE_ATT%26CK-8_techniques-C0392B?style=flat-square)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-3A3352?style=flat-square)](LICENSE)
 
 `7 techniques validées sur 8` · `10 règles Wazuh personnalisées` · `7 démonstrations vidéo` · `100 % des remédiations prouvées par rejeu`
 
@@ -173,10 +174,11 @@ Le hash NTLM du compte `Administrateur` ouvre une exécution de commande sur le 
 
 ```
 .
-├── 00-infrastructure/    construction du DC, mise en vulnérabilité, instrumentation
+├── 00-infrastructure/    construction du DC, mise en vulnérabilité, instrumentation (setup-lab.ps1)
 ├── techniques/           un dossier par technique : documentation, captures, démonstration
 ├── detections/           règles Wazuh personnalisées et listes de référence (CDB)
-└── TEMPLATE.md           structure commune à chaque technique
+├── TEMPLATE.md           structure commune à chaque technique
+└── LICENSE               MIT
 ```
 
 La mise en place complète, de la promotion du contrôleur de domaine à la remontée des événements dans Wazuh, est décrite dans [`00-infrastructure/`](00-infrastructure/README.md).
@@ -195,6 +197,5 @@ La mise en place complète, de la promotion du contrôleur de domaine à la remo
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Adem_Romdhane-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/adem-romdhane-6365b9316/)
 [![GitHub](https://img.shields.io/badge/GitHub-MEDA--1106-1E1B2E?style=flat-square&logo=github&logoColor=white)](https://github.com/MEDA-1106)
 [![Home SOC](https://img.shields.io/badge/Projet-Home_SOC-5B3FB5?style=flat-square)](https://github.com/MEDA-1106/home_soc)
-[![CV](https://img.shields.io/badge/CV-PDF-8E2C48?style=flat-square)](CV_LIEN_A_REMPLACER)
 
 </div>
