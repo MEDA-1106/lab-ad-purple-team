@@ -98,6 +98,10 @@ flowchart LR
 
 ## Couverture
 
+![Couverture MITRE ATT&CK](assets/attack-coverage.svg)
+
+Calque interactif : [ouvrir dans ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/#layerURL=https%3A%2F%2Fraw.githubusercontent.com%2FMEDA-1106%2Flab-ad-purple-team%2Fmain%2Fdetections%2Fattack-navigator-layer.json) · source : [`detections/attack-navigator-layer.json`](detections/attack-navigator-layer.json)
+
 | Technique | MITRE ATT&CK | Signal exploité | Règle | Remédiation | État |
 |---|---|---|---|---|---|
 | [AS-REP Roasting](techniques/T1558.004-asrep-roasting/) | T1558.004 | 4768 sans pré-authentification, chiffrement RC4 | `100100` | pré-authentification Kerberos rétablie | ✅ |
@@ -176,7 +180,8 @@ Le hash NTLM du compte `Administrateur` ouvre une exécution de commande sur le 
 .
 ├── 00-infrastructure/    construction du DC, mise en vulnérabilité, instrumentation (setup-lab.ps1)
 ├── techniques/           un dossier par technique : documentation, captures, démonstration
-├── detections/           règles Wazuh personnalisées et listes de référence (CDB)
+├── detections/           règles Wazuh, listes de référence (CDB), calque ATT&CK Navigator
+├── assets/               matrice de couverture
 ├── TEMPLATE.md           structure commune à chaque technique
 └── LICENSE               MIT
 ```

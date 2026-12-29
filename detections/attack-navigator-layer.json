@@ -1,0 +1,207 @@
+{
+  "name": "Lab AD Purple Team — couverture",
+  "versions": {
+    "attack": "16",
+    "navigator": "5.1.0",
+    "layer": "4.5"
+  },
+  "domain": "enterprise-attack",
+  "description": "Techniques Active Directory couvertes par le lab : détection Wazuh, chasse, remédiation et rejeu. github.com/MEDA-1106/lab-ad-purple-team",
+  "filters": {
+    "platforms": [
+      "Windows"
+    ]
+  },
+  "sorting": 0,
+  "layout": {
+    "layout": "side",
+    "showID": true,
+    "showName": true
+  },
+  "hideDisabled": false,
+  "techniques": [
+    {
+      "techniqueID": "T1558.004",
+      "tactic": "credential-access",
+      "score": 100,
+      "color": "#8E6BE8",
+      "comment": "Couverte : attaque, détection, chasse, remédiation et rejeu validés. 4768 sans pré-authentification, RC4. Règles Wazuh : 100100.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1558.003",
+      "tactic": "credential-access",
+      "score": 60,
+      "color": "#C9A227",
+      "comment": "Couverte partiellement. 4769 RC4 ; variante AES non couverte. Règles Wazuh : 100101.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1003.006",
+      "tactic": "credential-access",
+      "score": 100,
+      "color": "#8E6BE8",
+      "comment": "Couverte : attaque, détection, chasse, remédiation et rejeu validés. 4662 droits de réplication, compte non-DC. Règles Wazuh : 100102.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1110.003",
+      "tactic": "credential-access",
+      "score": 100,
+      "color": "#8E6BE8",
+      "comment": "Couverte : attaque, détection, chasse, remédiation et rejeu validés. 4625 sur 10 comptes distincts, même source. Règles Wazuh : 100103.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1087.002",
+      "tactic": "discovery",
+      "score": 100,
+      "color": "#8E6BE8",
+      "comment": "Couverte : attaque, détection, chasse, remédiation et rejeu validés. 1644 rafale de requêtes LDAP. Règles Wazuh : 100104 · 100105.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1069.002",
+      "tactic": "discovery",
+      "score": 100,
+      "color": "#8E6BE8",
+      "comment": "Couverte : attaque, détection, chasse, remédiation et rejeu validés. 1644 rafale de requêtes LDAP. Règles Wazuh : 100105.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1484",
+      "tactic": "privilege-escalation",
+      "score": 100,
+      "color": "#8E6BE8",
+      "comment": "Couverte : attaque, détection, chasse, remédiation et rejeu validés. 4728 hors administration, groupe sensible. Règles Wazuh : 100106 · 100107.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1098",
+      "tactic": "persistence",
+      "score": 100,
+      "color": "#8E6BE8",
+      "comment": "Couverte : attaque, détection, chasse, remédiation et rejeu validés. 4728 hors administration. Règles Wazuh : 100106 · 100107.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1550.002",
+      "tactic": "lateral-movement",
+      "score": 100,
+      "color": "#8E6BE8",
+      "comment": "Couverte : attaque, détection, chasse, remédiation et rejeu validés. 4624 NTLM administrateur, Sysmon wmiexec. Règles Wazuh : 100108 · 100109.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1047",
+      "tactic": "execution",
+      "score": 100,
+      "color": "#8E6BE8",
+      "comment": "Couverte : attaque, détection, chasse, remédiation et rejeu validés. Sysmon 1, sortie redirigée de wmiexec. Règles Wazuh : 100109.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1557.001",
+      "tactic": "credential-access",
+      "score": 30,
+      "color": "#3B6FD8",
+      "comment": "Planifiée. technique planifiée.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1558.001",
+      "tactic": "credential-access",
+      "score": 0,
+      "color": "#C0392B",
+      "comment": "Angle mort identifié. prolongement du DCSync, non couvert.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1550.003",
+      "tactic": "lateral-movement",
+      "score": 0,
+      "color": "#C0392B",
+      "comment": "Angle mort identifié. non couvert.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1003.001",
+      "tactic": "credential-access",
+      "score": 0,
+      "color": "#C0392B",
+      "comment": "Angle mort identifié. Sysmon 10 disponible, aucune règle.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1021.002",
+      "tactic": "lateral-movement",
+      "score": 0,
+      "color": "#C0392B",
+      "comment": "Angle mort identifié. psexec, smbexec : non couverts.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1484.001",
+      "tactic": "privilege-escalation",
+      "score": 0,
+      "color": "#C0392B",
+      "comment": "Angle mort identifié. non couvert.",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1649",
+      "tactic": "credential-access",
+      "score": 0,
+      "color": "#C0392B",
+      "comment": "Angle mort identifié. AD CS absent du lab.",
+      "enabled": true,
+      "showSubtechniques": true
+    }
+  ],
+  "gradient": {
+    "colors": [
+      "#C0392B",
+      "#C9A227",
+      "#8E6BE8"
+    ],
+    "minValue": 0,
+    "maxValue": 100
+  },
+  "legendItems": [
+    {
+      "label": "Couverte : attaque, détection, chasse, remédiation et rejeu validés",
+      "color": "#8E6BE8"
+    },
+    {
+      "label": "Couverte partiellement",
+      "color": "#C9A227"
+    },
+    {
+      "label": "Planifiée",
+      "color": "#3B6FD8"
+    },
+    {
+      "label": "Angle mort identifié",
+      "color": "#C0392B"
+    }
+  ],
+  "showTacticRowBackground": true,
+  "tacticRowBackground": "#1E1B2E",
+  "selectTechniquesAcrossTactics": true
+}
