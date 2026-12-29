@@ -1,8 +1,10 @@
 # Énumération BloodHound — T1087.002 / T1069.002
 
-**Statut :** ✅ bouclé — Attaque ✅ · Détection ✅ · Chasse ✅ · Remédiation ✅ · Rejeu ✅ (23/12/2026)
+**Statut :** ✅ validée — Attaque · Détection · Chasse · Remédiation · Rejeu (23/12/2026)
 
-Avec un simple compte utilisateur, l'attaquant aspire tout l'annuaire : utilisateurs, groupes, appartenances, GPO, ACL. BloodHound en tire ensuite une carte des chemins qui mènent aux droits d'administrateur du domaine. Point clé défensif : la collecte ne fait que des **lectures LDAP**, ce que tout utilisateur a le droit de faire. Par défaut, Windows n'en journalise **aucune** et Wazuh ne voit rien. Il a fallu activer un journal de diagnostic du DC, le faire lire par l'agent, puis contourner la hiérarchie des règles natives.
+Avec un simple compte utilisateur, l'attaquant aspire tout l'annuaire : utilisateurs, groupes, appartenances, GPO, ACL. BloodHound en tire ensuite une carte des chemins qui mènent aux droits d'administrateur du domaine.
+
+la collecte ne fait que des **lectures LDAP**, ce que tout utilisateur a le droit de faire. Par défaut, Windows n'en journalise **aucune** et Wazuh ne voit rien. Il a fallu activer un journal de diagnostic du DC, le faire lire par l'agent, puis contourner la hiérarchie des règles natives.
 
 ```
 Kali : bloodhound-python -d lab.local -u j.dupont -p … -c All
@@ -29,7 +31,7 @@ Kali : bloodhound-python -d lab.local -u j.dupont -p … -c All
 
 ### 0.1 Journaliser les requêtes LDAP sur le DC
 
-Le DC n'écrit l'Event 1644 que pour les requêtes qui dépassent certains seuils (coûteuses, inefficaces, lentes). Pour le lab, on les abaisse à 1 : toutes les requêtes sont journalisées.
+Le DC n'écrit l'Event 1644 que pour les requêtes qui dépassent certains seuils (coûteuses, inefficaces, lentes). Dans le lab, ils sont abaissés à 1 : toutes les requêtes sont journalisées.
 
 ```powershell
 $k='HKLM:\SYSTEM\CurrentControlSet\Services\NTDS'
@@ -70,13 +72,13 @@ bloodhound-python -d lab.local -u j.dupont -p 'Bienvenue2024!' -ns 192.168.56.11
 
 ## 2. Détection
 
-### 2.1 Le volume
+### 2.1 Volume
 
 Une fois les events remontés, le pic est sans ambiguïté : plus de 1 000 requêtes LDAP en quelques secondes.
 
 ![Pic de requêtes LDAP dans Wazuh](assets/02-wazuh-pic-requetes-ldap.png)
 
-### 2.2 Séparer l'attaque du bruit
+### 2.2 Distinction avec le trafic légitime
 
 Avec un seuil à 1, le DC journalise aussi ses propres requêtes. Décompte par client sur DC01 :
 
@@ -115,7 +117,7 @@ BloodHound résout ici un SID : il répète cette requête pour chaque membre de
 
 **La signature :** une **rafale** de requêtes LDAP venues d'une **adresse réseau** (pas du DC lui-même) et faites par un **compte utilisateur** (pas un compte machine en `$`).
 
-### 2.3 Règles custom
+### 2.3 Règles
 
 Dans `/var/ossec/etc/rules/local_rules.xml` sur le manager (copie dans [`../../detections/local_rules.xml`](../../detections/local_rules.xml)) :
 
@@ -137,12 +139,11 @@ Dans `/var/ossec/etc/rules/local_rules.xml` sur le manager (copie dans [`../../d
 </rule>
 ```
 
-Les réglages :
 - **100104** ne garde que les requêtes d'un client **IPv4 du réseau** et d'un compte qui **ne finit pas par `$`** : le bruit interne (`SAM`, `[::1]`, `DC01$`) est écarté.
 - Les champs du 1644 ne sont **pas découpés** par Wazuh : tout est dans un seul bloc de texte. La règle lit donc le message complet avec une expression régulière.
 - **100105** : au moins 20 de ces requêtes en 1 minute. Une collecte en produit des centaines ; `ignore="120"` limite à une alerte toutes les 2 minutes.
 
-### 2.4 Pourquoi `60009`
+### 2.4 Rattachement à `60009`
 
 Aucune règle native ne vise le journal Directory Service. Pour ces journaux, Wazuh classe les events selon leur gravité :
 
@@ -162,9 +163,17 @@ Alerte **niveau 10**, techniques **Domain Account** et **Domain Groups** dans la
 
 ![Alerte 100105](assets/04-alerte-wazuh-rule100105.png)
 
-Cliquer sur l'aperçu pour ouvrir la vidéo.
-
 [![BloodHound — collecte puis alerte Wazuh](assets/demo-bloodhound-detection.gif)](assets/demo-bloodhound-detection.mp4)
+
+### 2.6 Faux positifs
+
+| Source possible | Fréquence attendue | Traitement |
+|---|---|---|
+| Serveur applicatif interrogeant l'annuaire en masse (messagerie, GLPI, synchronisation RH) | régulière, source fixe | liste d'exclusion par compte de service (nécessite le décodeur évoqué dans les Limites pour un filtrage par source) |
+| Outil d'audit légitime (PingCastle, BloodHound mené par l'équipe sécurité) | planifiée | exclusion temporaire et annoncée |
+| Ouverture de session sur un serveur de terminaux (résolution de groupes) | faible volume | sous le seuil de 20 requêtes par minute |
+
+Seuil fixé pour le lab ; à recalibrer sur le volume LDAP réel d'un environnement de production.
 
 ---
 
@@ -220,7 +229,7 @@ New-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name OldPasswordA
 - La **désactivation** coupe l'accès immédiatement, quel que soit le protocole : c'est le bon réflexe en réponse à incident.
 - `OldPasswordAllowedPeriod = 0` supprime la période de grâce de l'ancien mot de passe sur le DC.
 
-**En production, on ajouterait :**
+**En production :**
 - une réduction des chemins d'attaque que BloodHound révèle (ACL trop larges, appartenances de groupes inutiles) : c'est l'objet de la technique [Abus d'ACL](../T1484-acl-abuse/) ;
 - le **modèle en tiers** (tiering) : les comptes d'administration ne se connectent jamais aux postes ordinaires, ce qui vide les chemins de BloodHound ;
 - des **comptes leurres** (honeytokens) : un compte d'administration fictif que seule une énumération peut découvrir ; toute tentative de l'utiliser est une alerte certaine.
@@ -245,9 +254,9 @@ Côté SIEM : une alerte pour la collecte de la vidéo (16:50), une pour la coll
 
 ---
 
-## Problèmes rencontrés
+## Incidents et résolution
 
-| Symptôme | Cause | Solution |
+| Symptôme | Cause | Résolution |
 |---|---|---|
 | Aucune trace de la collecte dans Wazuh | Windows ne journalise pas les lectures LDAP ; l'agent ne lit pas le journal Directory Service | seuils du 1644 à 1, `localfile` « Directory Service » dans l'agent |
 | Règle d'observation 100104 jamais déclenchée | la règle native `60009` (niveau 0) capte les events « Information » des journaux sans règle dédiée | `<if_sid>60009</if_sid>` |
@@ -256,9 +265,9 @@ Côté SIEM : une alerte pour la collecte de la vidéo (16:50), une pour la coll
 | Collecte réussie après le changement de mot de passe | période de grâce NTLM de 60 minutes (`OldPasswordAllowedPeriod`) | désactiver le compte, période de grâce à 0 |
 | Collecte passée de 33 s à 2 min 21 s | la journalisation de toutes les requêtes LDAP ralentit le DC | acceptable en lab, jamais en production |
 
-## Limites et suite
+## Limites
 
-- **Seuils du 1644** : journaliser toutes les requêtes LDAP n'est pas tenable en production. On garde des seuils réalistes (requêtes coûteuses, plus de 1 000 objets parcourus), qui captent les grosses requêtes de BloodHound mais pas les résolutions de SID une par une.
+- **Seuils du 1644** : journaliser toutes les requêtes LDAP n'est pas tenable en production. Des seuils réalistes sont à conserver (requêtes coûteuses, plus de 1 000 objets parcourus), qui captent les grosses requêtes de BloodHound mais pas les résolutions de SID une par une.
 - **IPv6** : la règle 100104 ne reconnaît qu'un client **IPv4**. Une collecte faite en IPv6 lui échapperait ; il faudrait étendre l'expression régulière.
 - **Pas de regroupement par source** : l'IP du client n'est pas un champ décodé, donc la règle 100105 compte toutes les requêtes réseau ensemble et ne peut pas dire « 20 requêtes **de la même machine** ». Un décodeur personnalisé qui extrait `Client` et `User` du message le permettrait.
 - **Collecte lente** : l'option `--throttle` de SharpHound, ou une collecte limitée (`-c DCOnly`, `-c Group`), passe sous le seuil de 20 requêtes par minute.

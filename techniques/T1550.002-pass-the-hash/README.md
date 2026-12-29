@@ -101,6 +101,14 @@ Une commande `whoami` produit douze alertes : `100108` (niveau 10) pour chaque a
 
 [![Pass-the-Hash — exécution puis alertes Wazuh](assets/demo-pass-the-hash-detection.gif)](assets/demo-pass-the-hash-detection.mp4)
 
+### 2.5 Faux positifs
+
+| Source possible | Fréquence attendue | Traitement |
+|---|---|---|
+| `100108` : application ou équipement ne parlant que NTLM, authentifié avec un compte d'administration | dépend du parc | identifier la source (champ `ipAddress`) et retirer le compte d'administration de cet usage |
+| `100108` : accès par adresse IP plutôt que par nom (Kerberos impossible, repli NTLM) | fréquent chez les administrateurs | bonne pratique à corriger ; liste d'exclusion des postes d'administration si nécessaire |
+| `100109` : outil d'administration légitime reposant sur Impacket ou un motif `cmd /Q /c … 1> …` | rare | exclusion nominative par compte de service |
+
 ---
 
 ## 3. Chasse

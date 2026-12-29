@@ -1,8 +1,10 @@
 # DCSync — T1003.006
 
-**Statut :** ✅ bouclé — Attaque ✅ · Détection ✅ · Chasse ✅ · Remédiation ✅ · Rejeu ✅ (23/12/2026)
+**Statut :** ✅ validée — Attaque · Détection · Chasse · Remédiation · Rejeu (23/12/2026)
 
-Un compte qui détient les **droits de réplication** de l'annuaire peut se faire passer pour un contrôleur de domaine et demander au vrai DC de lui « répliquer » les secrets de n'importe quel compte, `krbtgt` compris. Aucun code n'est exécuté sur le DC : l'attaquant utilise le protocole de réplication normal (DRSUAPI). Avec le hash de `krbtgt`, il peut ensuite forger des tickets Kerberos pour n'importe qui (Golden Ticket). Point clé défensif : Wazuh n'a **aucune règle native** pour l'event 4662 qui trahit l'attaque ; sans règle custom, elle passe totalement inaperçue.
+Un compte qui détient les **droits de réplication** de l'annuaire peut se faire passer pour un contrôleur de domaine et demander au vrai DC de lui « répliquer » les secrets de n'importe quel compte, `krbtgt` compris. Aucun code n'est exécuté sur le DC : l'attaquant utilise le protocole de réplication normal (DRSUAPI). Avec le hash de `krbtgt`, il peut ensuite forger des tickets Kerberos pour n'importe qui (Golden Ticket).
+
+Aucune règle Wazuh native ne traite l'événement 4662 qui la trahit : sans règle personnalisée, l'attaque n'apparaît pas dans le SIEM.
 
 ```
 Kali : impacket-secretsdump lab.local/liuka.celestia:…@192.168.56.110 -just-dc-user krbtgt
@@ -76,7 +78,7 @@ En une commande, l'attaquant obtient le hash NTLM de `krbtgt` (`2a73c376…`) et
 
 ## 2. Détection
 
-### 2.1 La signature dans l'Event 4662
+### 2.1 Signature
 
 ```powershell
 Get-WinEvent -FilterHashtable @{LogName='Security';Id=4662} -MaxEvents 50 |
@@ -108,11 +110,11 @@ Informations sur l'opération :
 
 Le GUID seul ne suffit pas : les DC répliquent entre eux en permanence. Ce qui trahit l'attaque, c'est **qui** le demande.
 
-### 2.2 Aucune règle native
+### 2.2 Couverture native
 
 Le 4662 de l'attaque n'apparaît nulle part dans les alertes : Wazuh ne fournit aucune règle pour cet event. Il s'arrête à la règle générique `60103` (« audit réussi », niveau 0), sans alerte. La dernière alerte liée à `liuka.celestia` était une simple fermeture de session (`60137`).
 
-### 2.3 Règle custom
+### 2.3 Règle
 
 Dans `/var/ossec/etc/rules/local_rules.xml` sur le manager (copie dans [`../../detections/local_rules.xml`](../../detections/local_rules.xml)) :
 
@@ -129,9 +131,8 @@ Dans `/var/ossec/etc/rules/local_rules.xml` sur le manager (copie dans [`../../d
 </rule>
 ```
 
-Les réglages :
 - `properties` → l'un des trois GUID de réplication, sans tenir compte de la casse.
-- `subjectUserName` en `negate` → on exclut les comptes machine (nom finissant par `$`), donc la réplication normale entre DC.
+- `subjectUserName` en `negate` → exclusion des comptes machine (nom finissant par `$`), donc de la réplication normale entre DC.
 - `level 14` → plus haut que les deux techniques précédentes : un DCSync réussi donne les clés de tout le domaine.
 - `if_sid 60103` → le 4662 n'a aucune règle native plus profonde ; contrairement au Kerberoasting, un seul parent suffit.
 
@@ -141,11 +142,19 @@ Dashboard **Threat Hunting**, filtre `rule.id:100102` : alertes **niveau 14**, t
 
 ![Alertes 100102 dans Wazuh](assets/05-alerte-wazuh-rule100102.png)
 
-### 2.5 Démo
-
-De l'attaque à l'alerte, en une prise. Cliquer sur l'aperçu pour ouvrir la vidéo.
+### 2.5 Démonstration
 
 [![DCSync — attaque puis alerte Wazuh](assets/demo-dcsync-detection.gif)](assets/demo-dcsync-detection.mp4)
+
+### 2.6 Faux positifs
+
+| Source possible | Fréquence attendue | Traitement |
+|---|---|---|
+| Azure AD Connect / Entra Connect (synchronisation des hachages de mots de passe) | permanente, compte `MSOL_…` | exclusion nominative du compte de synchronisation, documentée |
+| Outils de sauvegarde ou d'audit d'annuaire utilisant DRSUAPI | ponctuelle | exclusion nominative après validation |
+| Administrateur lançant une réplication depuis un poste | exceptionnelle | alerte légitime : un administrateur n'a pas de raison de répliquer les secrets |
+
+Le test de contrôle du rejeu, mené avec le compte `Administrateur`, a déclenché la règle : comportement attendu.
 
 ---
 
@@ -167,7 +176,7 @@ Get-WinEvent -FilterHashtable @{LogName='Security';Id=4662} |
 
 ### 3.2 D'où viennent-elles ?
 
-Le 4662 ne contient pas d'adresse IP. On la retrouve dans les ouvertures de session (4624) du même compte :
+Le 4662 ne contient pas d'adresse IP ; elle se retrouve dans les ouvertures de session (4624) du même compte :
 
 ```powershell
 Get-WinEvent -FilterHashtable @{LogName='Security';Id=4624} |
@@ -216,7 +225,7 @@ Get-ADUser krbtgt -Properties PasswordLastSet | Select-Object SamAccountName, Pa
 | Hash `krbtgt` | `2a73c376…`, connu de l'attaquant | nouveau, inconnu |
 | Golden Ticket forgé avec le hash volé | valide | refusé |
 
-**En production, on ajouterait :**
+**En production :**
 - un **délai d'au moins 10 heures** (durée de vie d'un TGT) entre les deux réinitialisations de `krbtgt`, pour ne pas casser les sessions en cours ; dans le lab, elles ont été faites à la suite ;
 - la **désactivation ou le changement du mot de passe** des trois comptes, et l'isolement de la machine `192.168.56.109` identifiée par la chasse ;
 - un **audit régulier des ACL** de la racine du domaine (BloodHound, PingCastle), car ces droits sont souvent accordés pour un outil puis oubliés.
@@ -258,16 +267,16 @@ Aucune nouvelle alerte `100102` après la remédiation : le compteur reste à 9,
 
 ---
 
-## Problèmes rencontrés
+## Incidents et résolution
 
-| Symptôme | Cause | Solution |
+| Symptôme | Cause | Résolution |
 |---|---|---|
 | `Get-Acl : Lecteur introuvable … « AD »` | le lecteur `AD:` n'existe qu'une fois le module chargé | `Import-Module ActiveDirectory` avant `Get-Acl` |
 | Filtre sur les GUID sans résultat | `ObjectType` est un objet `Guid`, pas une chaîne | comparer `$_.ObjectType.ToString()` |
 | secretsdump : `The NETBIOS connection with the remote host timed out` | DC ralenti par le manque de ressources de l'hôte (enregistrement vidéo en cours) | arrêter l'enregistrement, vérifier le `ping`, relancer |
 | Copier-coller impossible entre l'hôte et les VM | presse-papiers de l'hôte bloqué | désactiver puis réactiver le presse-papiers partagé de VirtualBox |
 
-## Limites et suite
+## Limites
 
 - **Comptes administrateurs** : la règle 100102 signale aussi une réplication faite par un administrateur depuis un poste. C'est voulu (un administrateur n'a normalement aucune raison de le faire), mais un outil de sauvegarde ou de synchronisation légitime (Azure AD Connect par exemple) produirait des alertes à exclure par nom de compte.
 - **Pas d'IP dans le 4662** : l'origine se retrouve par corrélation avec les 4624. Une règle plus fine croiserait l'adresse source avec la liste des DC ; c'est ce que font les sondes réseau (trafic DRSUAPI venant d'une machine qui n'est pas un DC).

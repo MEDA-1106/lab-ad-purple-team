@@ -125,6 +125,14 @@ Deux alertes pour les deux requêtes : `100106` (niveau 10) sur `accounting`, `1
 
 [![Abus d'ACL — escalade puis alertes Wazuh](assets/demo-acl-abuse-detection.gif)](assets/demo-acl-abuse-detection.mp4)
 
+### 2.5 Faux positifs
+
+| Source possible | Fréquence attendue | Traitement |
+|---|---|---|
+| Délégation légitime : service d'assistance gérant les appartenances de certains groupes | quotidienne | inscription des comptes délégués dans `ad-admins`, ou liste dédiée par périmètre |
+| Outil de gestion des identités (IAM, synchronisation RH) | régulière, compte de service | ajout du compte de service à `ad-admins` |
+| Groupe imbriqué non inscrit dans `ad-groupes-sensibles` | dépend de la maintenance de la liste | export automatisé des membres récursifs des groupes protégés (voir Limites) |
+
 ---
 
 ## 3. Chasse

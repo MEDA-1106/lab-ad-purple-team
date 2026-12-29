@@ -1,8 +1,10 @@
 # Password spraying — T1110.003
 
-**Statut :** ✅ bouclé — Attaque ✅ · Détection ✅ · Chasse ✅ · Remédiation ✅ · Rejeu ✅ (23/12/2026)
+**Statut :** ✅ validée — Attaque · Détection · Chasse · Remédiation · Rejeu (23/12/2026)
 
-Au lieu d'essayer beaucoup de mots de passe sur un seul compte, ce qui le verrouillerait, l'attaquant essaie **un seul mot de passe courant sur tous les comptes** du domaine. Il suffit qu'un utilisateur sur cent ait choisi « saison + année + ! » pour obtenir un accès. Point clé défensif : Wazuh voit bien les échecs nativement, mais sa règle de fréquence ne distingue pas un spraying d'un utilisateur qui se trompe dix fois, et ne signale pas les connexions **réussies** au milieu des échecs.
+Au lieu d'essayer beaucoup de mots de passe sur un seul compte, ce qui le verrouillerait, l'attaquant essaie **un seul mot de passe courant sur tous les comptes** du domaine. Il suffit qu'un utilisateur sur cent ait choisi « saison + année + ! » pour obtenir un accès.
+
+Wazuh voit bien les échecs nativement, mais sa règle de fréquence ne distingue pas un spraying d'un utilisateur qui se trompe dix fois, et ne signale pas les connexions **réussies** au milieu des échecs.
 
 ```
 Kali : nxc smb 192.168.56.110 -u users.txt -p 'Hiver2026!' --continue-on-success
@@ -69,7 +71,7 @@ nxc smb 192.168.56.110 -u users.txt -p 'Hiver2026!' --continue-on-success | grep
 
 ## 2. Détection
 
-### 2.1 Ce que Wazuh voit nativement
+### 2.1 Couverture native
 
 ![Alertes natives après l'attaque](assets/02-wazuh-alertes-natives.png)
 
@@ -84,7 +86,7 @@ nxc smb 192.168.56.110 -u users.txt -p 'Hiver2026!' --continue-on-success | grep
 
 La `60204` compte des échecs, sans regarder sur **combien de comptes différents** ils portent. Elle réagit de la même façon à un utilisateur qui se trompe dix fois sur son propre compte, et elle noie le dashboard sous une douzaine d'alertes identiques. Surtout, rien ne relie l'attaque aux deux connexions réussies.
 
-### 2.2 La signature dans l'Event 4625
+### 2.2 Signature
 
 ![Détail d'un 4625](assets/04-event-4625-detail.png)
 
@@ -97,7 +99,7 @@ La `60204` compte des échecs, sans regarder sur **combien de comptes différent
 | `ipAddress` | `192.168.56.109` | toujours la même machine |
 | `targetUserName` | change à chaque event | **un compte différent à chaque fois** |
 
-### 2.3 Règle custom
+### 2.3 Règle
 
 Dans `/var/ossec/etc/rules/local_rules.xml` sur le manager (copie dans [`../../detections/local_rules.xml`](../../detections/local_rules.xml)) :
 
@@ -113,7 +115,6 @@ Dans `/var/ossec/etc/rules/local_rules.xml` sur le manager (copie dans [`../../d
 </rule>
 ```
 
-Les réglages :
 - `frequency="10" timeframe="120"` → au moins 10 échecs (`60122`) en 2 minutes ;
 - `same_field ipAddress` → tous depuis **la même machine** ;
 - `different_field targetUserName` → sur des **comptes différents** : c'est ce qui sépare le spraying d'une simple faute de frappe répétée ;
@@ -121,9 +122,19 @@ Les réglages :
 
 ### 2.4 Validation et démo
 
-La règle a fonctionné du premier coup : **une seule** alerte de niveau 12, classée **Password Spraying** dans la vue MITRE. Cliquer sur l'aperçu pour ouvrir la vidéo.
+Validée au premier essai : **une seule** alerte de niveau 12, classée **Password Spraying** dans la vue MITRE.
 
 [![Password spraying — attaque puis alerte Wazuh](assets/demo-password-spraying-detection.gif)](assets/demo-password-spraying-detection.mp4)
+
+### 2.5 Faux positifs
+
+| Source possible | Fréquence attendue | Traitement |
+|---|---|---|
+| Passerelle partagée (VPN, proxy, serveur de terminaux, NAT) : échecs de nombreux utilisateurs depuis une même adresse | dépend de l'architecture | liste d'exclusion des adresses de passerelle, ou seuil relevé pour ces sources |
+| Application mal configurée testant plusieurs comptes de service | ponctuelle | correction de l'application |
+| Changement de mot de passe massif (rentrée, politique imposée) | pic ponctuel | alerte assumée, vérifiée par la chasse |
+
+Aucune alerte parasite pendant le lab : une seule source réseau.
 
 ---
 
@@ -173,9 +184,9 @@ Preuve que la politique protège : `Hiver2026!` (10 caractères) ne peut plus ê
 
 ![Mot de passe faible refusé](assets/07-remediation-mdp-faible-refuse.png)
 
-**Pourquoi ça corrige :** les mots de passe du type `Hiver2026!` ne sont plus acceptés, et un attaquant ne peut plus essayer qu'une poignée de mots de passe par compte toutes les 30 minutes.
+les mots de passe du type `Hiver2026!` ne sont plus acceptés, et un attaquant ne peut plus essayer qu'une poignée de mots de passe par compte toutes les 30 minutes.
 
-**En production, on ajouterait :**
+**En production :**
 - une **liste de mots de passe interdits** (Microsoft Entra Password Protection, ou un filtre sur les saisons, l'année, le nom de l'entreprise), car `Printemps2026!` respecte 12 caractères et la complexité ;
 - l'**authentification multifacteur** sur les accès exposés (VPN, messagerie), qui rend inutile un mot de passe deviné ;
 - une politique affinée (**Fine-Grained Password Policy**) plus stricte pour les comptes à privilèges.
@@ -202,16 +213,16 @@ Côté SIEM, le rejeu sur l'ensemble des comptes a de nouveau déclenché la rè
 
 ---
 
-## Problèmes rencontrés
+## Incidents et résolution
 
-| Symptôme | Cause | Solution |
+| Symptôme | Cause | Résolution |
 |---|---|---|
 | NetExec affiche `NONE` et un domaine vide (`\aviva.eleen`) | identification de la machine ratée au premier essai | ajouter `-d lab.local` |
 | Lors de la vidéo, un seul compte trouvé au lieu de deux | ligne de `marys.kiel` manquée à l'affichage ; la chasse montre bien sa connexion réussie | vérifier dans les 4624, pas seulement dans la sortie de l'outil |
 | Rejeu bloqué plusieurs minutes, puis plus aucune réponse SMB | DC01 figé (ressources de l'hôte) | redémarrer DC01, attendre que l'agent soit « Active » |
 | Alertes du rejeu reçues avec plusieurs minutes de retard | l'agent renvoie ses events en attente après le redémarrage | élargir la période dans Threat Hunting |
 
-## Limites et suite
+## Limites
 
 - **Spraying lent** : un attaquant patient qui teste un compte toutes les 15 secondes passe sous la règle (10 comptes en 2 minutes). Allonger la fenêtre attrape les attaques lentes, au prix de plus de faux positifs.
 - **Verrouillage détourné** : avec un seuil de 5, un attaquant qui essaie 5 mauvais mots de passe sur tous les comptes bloque tout le domaine pendant 30 minutes. Le verrouillage protège les mots de passe, mais ouvre un risque de déni de service ; il doit être réglé avec soin et surveillé (Event **4740**).
