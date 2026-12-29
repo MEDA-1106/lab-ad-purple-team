@@ -1,5 +1,3 @@
-<div align="center">
-
 # Lab AD Purple Team
 
 **Émulation d'attaques Active Directory et ingénierie de détection, de l'exploitation jusqu'à la preuve de remédiation.**
@@ -13,8 +11,6 @@
 ![MITRE ATT&CK](https://img.shields.io/badge/MITRE_ATT%26CK-8_techniques-C0392B?style=flat-square)
 
 `5 techniques validées sur 8` · `6 règles Wazuh personnalisées` · `5 démonstrations vidéo` · `100 % des remédiations prouvées par rejeu`
-
-</div>
 
 ---
 
@@ -61,7 +57,7 @@ Le retour du rejeu vers la remédiation n'est pas théorique : sur l'énumérati
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'primaryColor':'#1E1B2E','primaryTextColor':'#F4F1FA','primaryBorderColor':'#5B3FB5','lineColor':'#8B7FB8','clusterBkg':'#0F0D17','clusterBorder':'#3A3352','fontFamily':'monospace'}}}%%
-flowchart TB
+flowchart LR
     subgraph NET["192.168.56.0/24 · réseau isolé (host-only)"]
         KALI{{"KALI · .109<br/>Impacket · NetExec<br/>bloodhound-python · John"}}
         DC[("DC01 · .110<br/>Windows Server 2022 · lab.local<br/>audit avancé · Sysmon · journal 1644<br/>agent Wazuh")]
@@ -128,11 +124,35 @@ Plusieurs détections n'ont fonctionné qu'après analyse de l'arbre de règles 
 
 Chaque aperçu ouvre la vidéo complète : attaque depuis Kali, puis alerte dans le dashboard Wazuh.
 
-| | |
-|---|---|
-| **AS-REP Roasting** · règle 100100, niveau 12<br/>[![AS-REP Roasting](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.gif)](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.mp4) | **Kerberoasting** · règle 100101, niveau 12<br/>[![Kerberoasting](techniques/T1558.003-kerberoasting/assets/demo-kerberoasting-detection.gif)](techniques/T1558.003-kerberoasting/assets/demo-kerberoasting-detection.mp4) |
-| **DCSync** · règle 100102, niveau 14<br/>[![DCSync](techniques/T1003.006-dcsync/assets/demo-dcsync-detection.gif)](techniques/T1003.006-dcsync/assets/demo-dcsync-detection.mp4) | **Password spraying** · règle 100103, niveau 12<br/>[![Password spraying](techniques/T1110.003-password-spraying/assets/demo-password-spraying-detection.gif)](techniques/T1110.003-password-spraying/assets/demo-password-spraying-detection.mp4) |
-| **Énumération BloodHound** · règle 100105, niveau 10<br/>[![BloodHound](techniques/T1087-bloodhound/assets/demo-bloodhound-detection.gif)](techniques/T1087-bloodhound/assets/demo-bloodhound-detection.mp4) | |
+### 1. AS-REP Roasting
+
+`GetNPUsers` demande un TGT pour un compte sans pré-authentification Kerberos et récupère un hash RC4 ; la règle 100100 lève une alerte de niveau 12.
+
+[![AS-REP Roasting](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.gif)](techniques/T1558.004-asrep-roasting/assets/demo-asrep-roasting-detection.mp4)
+
+### 2. Kerberoasting
+
+Avec un compte utilisateur standard, `GetUserSPNs` obtient un ticket de service RC4 pour `svc_mssql` ; la règle 100101 lève une alerte de niveau 12.
+
+[![Kerberoasting](techniques/T1558.003-kerberoasting/assets/demo-kerberoasting-detection.gif)](techniques/T1558.003-kerberoasting/assets/demo-kerberoasting-detection.mp4)
+
+### 3. DCSync
+
+Un compte doté des droits de réplication se fait passer pour un contrôleur de domaine et extrait le hash de `krbtgt` ; la règle 100102 lève une alerte de niveau 14.
+
+[![DCSync](techniques/T1003.006-dcsync/assets/demo-dcsync-detection.gif)](techniques/T1003.006-dcsync/assets/demo-dcsync-detection.mp4)
+
+### 4. Password spraying
+
+Un mot de passe saisonnier testé sur les 104 comptes du domaine compromet deux comptes ; la règle 100103 lève une alerte de niveau 12.
+
+[![Password spraying](techniques/T1110.003-password-spraying/assets/demo-password-spraying-detection.gif)](techniques/T1110.003-password-spraying/assets/demo-password-spraying-detection.mp4)
+
+### 5. Énumération BloodHound
+
+Collecte complète de l'annuaire avec un compte standard ; la rafale de requêtes LDAP (événement 1644) déclenche la règle 100105, niveau 10.
+
+[![Énumération BloodHound](techniques/T1087-bloodhound/assets/demo-bloodhound-detection.gif)](techniques/T1087-bloodhound/assets/demo-bloodhound-detection.mp4)
 
 ---
 
