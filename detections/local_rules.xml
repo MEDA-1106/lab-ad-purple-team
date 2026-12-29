@@ -87,4 +87,53 @@
     </mitre>
   </rule>
 
+  <!-- T1484 / T1098 — Abus d'ACL
+       Listes CDB (detections/lists/) à copier dans /var/ossec/etc/lists/ et à déclarer dans ossec.conf :
+         <list>etc/lists/ad-admins</list>  <list>etc/lists/ad-groupes-sensibles</list>
+       100106 : ajout à un groupe global (4728, règle native 60141) par un compte absent de ad-admins.
+       100107 : même événement, groupe cible présent dans ad-groupes-sensibles (imbrications comprises). -->
+  <rule id="100106" level="10">
+    <if_sid>60141</if_sid>
+    <list field="win.eventdata.subjectUserName" lookup="not_match_key">etc/lists/ad-admins</list>
+    <description>Abus d'ACL : $(win.eventdata.subjectUserName) modifie le groupe $(win.eventdata.targetUserName) sans etre administrateur [T1484]</description>
+    <mitre>
+      <id>T1484</id>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+  <rule id="100107" level="14">
+    <if_sid>100106</if_sid>
+    <list field="win.eventdata.targetUserName" lookup="match_key">etc/lists/ad-groupes-sensibles</list>
+    <description>Escalade de privileges : $(win.eventdata.subjectUserName) entre dans le groupe sensible $(win.eventdata.targetUserName) [T1484]</description>
+    <mitre>
+      <id>T1484</id>
+      <id>T1098</id>
+    </mitre>
+  </rule>
+
+  <!-- T1550.002 / T1047 — Pass-the-Hash et exécution wmiexec
+       100108 : 4624 réseau (règle native 92652) en NTLM pour un compte de ad-admins.
+       100109 : Sysmon 1 dont le parent est le cmd.exe de wmiexec (sortie redirigée vers un fichier temporaire).
+                Parents : 61603 (Sysmon 1, niveau 0) et ses enfants 92031 / 92032 qui captent les cmd.exe /c. -->
+  <rule id="100108" level="10">
+    <if_sid>92652</if_sid>
+    <field name="win.eventdata.authenticationPackageName">^NTLM$</field>
+    <list field="win.eventdata.targetUserName" lookup="match_key">etc/lists/ad-admins</list>
+    <description>Pass-the-Hash possible : authentification NTLM reseau du compte administrateur $(win.eventdata.targetUserName) depuis $(win.eventdata.ipAddress) [T1550.002]</description>
+    <mitre>
+      <id>T1550.002</id>
+    </mitre>
+  </rule>
+
+  <rule id="100109" level="12">
+    <if_sid>61603, 92031, 92032</if_sid>
+    <field name="win.eventdata.parentCommandLine" type="pcre2">(?i)cmd\.exe\s+/Q\s+/c\s.+1(?:>|&gt;)\s*\\+(?:Windows\\+Temp\\+\w+|127\.0\.0\.1\\+ADMIN\$\\+\S+)\s+2(?:>|&gt;)&(?:amp;)?1</field>
+    <description>Execution a distance type wmiexec : $(win.eventdata.user) lance $(win.eventdata.image) [T1047 / T1550.002]</description>
+    <mitre>
+      <id>T1047</id>
+      <id>T1550.002</id>
+    </mitre>
+  </rule>
+
 </group>

@@ -10,7 +10,7 @@
 ![Kali Linux](https://img.shields.io/badge/Kali_Linux-offensif-8E2C48?style=flat-square&logo=kalilinux&logoColor=white)
 ![MITRE ATT&CK](https://img.shields.io/badge/MITRE_ATT%26CK-8_techniques-C0392B?style=flat-square)
 
-`5 techniques validées sur 8` · `6 règles Wazuh personnalisées` · `5 démonstrations vidéo` · `100 % des remédiations prouvées par rejeu`
+`7 techniques validées sur 8` · `10 règles Wazuh personnalisées` · `7 démonstrations vidéo` · `100 % des remédiations prouvées par rejeu`
 
 ---
 
@@ -61,7 +61,7 @@ flowchart LR
     subgraph NET["192.168.56.0/24 · réseau isolé (host-only)"]
         KALI{{"KALI · .109<br/>Impacket · NetExec<br/>bloodhound-python · John"}}
         DC[("DC01 · .110<br/>Windows Server 2022 · lab.local<br/>audit avancé · Sysmon · journal 1644<br/>agent Wazuh")]
-        SIEM[/"WAZUH-LAB · .11<br/>manager · indexer · dashboard<br/>règles 100100 → 100105"/]
+        SIEM[/"WAZUH-LAB · .11<br/>manager · indexer · dashboard<br/>règles 100100 → 100109"/]
     end
 
     KALI == "Kerberos 88 · LDAP 389 · SMB 445 · DRSUAPI" ==> DC
@@ -104,11 +104,11 @@ flowchart LR
 | [DCSync](techniques/T1003.006-dcsync/) | T1003.006 | 4662 droits de réplication demandés par un compte non-DC | `100102` | droits de réplication retirés, double réinitialisation de `krbtgt` | ✅ |
 | [Password spraying](techniques/T1110.003-password-spraying/) | T1110.003 | 4625 sur 10 comptes distincts depuis une même source | `100103` | verrouillage, longueur minimale 12 | ✅ |
 | [Énumération BloodHound](techniques/T1087-bloodhound/) | T1087.002 · T1069.002 | 1644 : rafale de requêtes LDAP réseau | `100104` · `100105` | compte compromis désactivé, période de grâce NTLM supprimée | ✅ |
-| Abus d'ACL | T1484 | 5136 modification d'ACL | — | — | à venir |
-| Pass-the-Hash | T1550.002 | 4624 NTLM anormal, accès LSASS (Sysmon 10) | — | — | à venir |
+| [Abus d'ACL](techniques/T1484-acl-abuse/) | T1484 · T1098 | 4728 par un compte non administrateur, groupe sensible | `100106` · `100107` | chemins d'ACL supprimés, `DnsAdmins` vidé | ✅ |
+| [Pass-the-Hash](techniques/T1550.002-pass-the-hash/) | T1550.002 · T1047 | 4624 NTLM d'un administrateur, Sysmon 1 wmiexec | `100108` · `100109` | compte dans Protected Users (NTLM interdit) | ✅ |
 | LLMNR poisoning | T1557.001 | résolution de noms empoisonnée, NTLM | — | — | à venir |
 
-Toutes les règles sont regroupées et commentées dans [`detections/local_rules.xml`](detections/local_rules.xml).
+Toutes les règles sont regroupées et commentées dans [`detections/local_rules.xml`](detections/local_rules.xml), avec les listes de référence qu'elles utilisent dans [`detections/lists/`](detections/lists/).
 
 ### Constats techniques
 
@@ -116,6 +116,7 @@ Plusieurs détections n'ont fonctionné qu'après analyse de l'arbre de règles 
 
 - **Règles natives de niveau 0 qui interceptent les événements.** Wazuh n'évalue que les enfants de la première règle correspondante. Le 4769 du Kerberoasting était capté par la règle `92651`, le 1644 de BloodHound par la règle `60009` ; les règles personnalisées ont dû être rattachées à ces parents.
 - **Détection native insuffisante.** Le password spraying déclenchait la règle `60204` sans distinguer un spraying d'une simple erreur de saisie répétée ; la règle `100103` corrèle la source et la diversité des comptes visés.
+- **Corrélation absente.** Le Pass-the-Hash produisait nativement une connexion de niveau 6 et une exécution de niveau 3 ; l'abus d'ACL, deux ajouts à des groupes de niveau 5. Les règles personnalisées s'appuient sur des listes de référence (comptes d'administration, groupes sensibles) pour rendre ces événements lisibles.
 - **Remédiation mise en défaut par le rejeu.** Le changement de mot de passe d'un compte compromis ne coupe pas l'accès NTLM pendant 60 minutes (`OldPasswordAllowedPeriod`) ; seule la désactivation du compte l'interrompt immédiatement.
 
 ---
@@ -154,6 +155,18 @@ Collecte complète de l'annuaire avec un compte standard ; la rafale de requête
 
 [![Énumération BloodHound](techniques/T1087-bloodhound/assets/demo-bloodhound-detection.gif)](techniques/T1087-bloodhound/assets/demo-bloodhound-detection.mp4)
 
+### 6. Abus d'ACL
+
+Une utilisatrice sans privilège s'ajoute à `accounting`, puis à `Senior management`, imbriqué dans `DnsAdmins` ; les règles 100106 (niveau 10) et 100107 (niveau 14) qualifient l'auteur et la sensibilité du groupe.
+
+[![Abus d'ACL](techniques/T1484-acl-abuse/assets/demo-acl-abuse-detection.gif)](techniques/T1484-acl-abuse/assets/demo-acl-abuse-detection.mp4)
+
+### 7. Pass-the-Hash
+
+Le hash NTLM du compte `Administrateur` ouvre une exécution de commande sur le DC par WMI ; la règle 100108 signale l'authentification, la règle 100109 (niveau 12) l'exécution relevée par Sysmon.
+
+[![Pass-the-Hash](techniques/T1550.002-pass-the-hash/assets/demo-pass-the-hash-detection.gif)](techniques/T1550.002-pass-the-hash/assets/demo-pass-the-hash-detection.mp4)
+
 ---
 
 ## Organisation du dépôt
@@ -162,7 +175,7 @@ Collecte complète de l'annuaire avec un compte standard ; la rafale de requête
 .
 ├── 00-infrastructure/    construction du DC, mise en vulnérabilité, instrumentation
 ├── techniques/           un dossier par technique : documentation, captures, démonstration
-├── detections/           règles Wazuh personnalisées (local_rules.xml)
+├── detections/           règles Wazuh personnalisées et listes de référence (CDB)
 └── TEMPLATE.md           structure commune à chaque technique
 ```
 
